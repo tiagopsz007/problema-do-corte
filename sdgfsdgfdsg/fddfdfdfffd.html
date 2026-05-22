@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AçoCorte — Otimizador de Corte de Bobinas</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --steel: #1a1e2e;
+    --steel-mid: #242840;
+    --steel-light: #2f3455;
+    --iron: #8b9ab5;
+    --spark: #f5a623;
+    --spark-dim: #b87a1a;
+    --cut: #e84040;
+    --safe: #2ecc71;
+    --text: #e8ecf5;
+    --text-dim: #7a8aab;
+    --border: rgba(139,154,181,0.18);
+    --card: rgba(47,52,85,0.6);
+  }
+
+  body {
+    font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--steel);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* FUNDO INDUSTRIAL */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      repeating-linear-gradient(90deg, transparent, transparent 59px, rgba(255,255,255,0.018) 60px),
+      repeating-linear-gradient(0deg, transparent, transparent 59px, rgba(255,255,255,0.018) 60px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* HEADER */
+  header {
+    position: relative;
+    z-index: 10;
+    background: linear-gradient(135deg, #0e1118 0%, var(--steel-mid) 100%);
+    border-bottom: 2px solid var(--spark);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 72px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .logo-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.2rem;
+    letter-spacing: 3px;
+    color: var(--spark);
+    line-height: 1;
+  }
+
+  .logo-sub {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--iron);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+
+  .header-badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--spark);
+    border: 1px solid var(--spark-dim);
+    padding: 4px 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* LAYOUT PRINCIPAL */
+  .main-wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  /* PAINEL ESQUERDO */
+  .panel-left { display: flex; flex-direction: column; gap: 1rem; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 1.25rem;
+    backdrop-filter: blur(4px);
+  }
+
+  .card-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--spark);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-title::before {
+    content: '';
+    display: inline-block;
+    width: 3px;
+    height: 14px;
+    background: var(--spark);
+  }
+
+  label {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+    letter-spacing: 0.5px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  input[type="number"], input[type="text"] {
+    width: 100%;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--border);
+    border-bottom-color: rgba(139,154,181,0.4);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.95rem;
+    padding: 8px 10px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input[type="number"]:focus, input[type="text"]:focus {
+    border-color: var(--spark);
+    border-bottom-color: var(--spark);
+  }
+
+  .field { margin-bottom: 0.9rem; }
+
+  /* TABELA DE DEMANDAS */
+  .demand-table { width: 100%; border-collapse: collapse; }
+  .demand-table th {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--iron);
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  .demand-table td {
+    padding: 5px 4px;
+    vertical-align: middle;
+  }
+  .demand-table td input {
+    padding: 5px 8px;
+    font-size: 0.85rem;
+  }
+  .demand-table tr:hover td { background: rgba(245,166,35,0.03); }
+
+  .btn-remove {
+    background: none;
+    border: 1px solid rgba(232,64,64,0.3);
+    color: var(--cut);
+    font-size: 0.75rem;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+  }
+  .btn-remove:hover { background: rgba(232,64,64,0.15); }
+
+  .btn-add {
+    background: none;
+    border: 1px solid rgba(245,166,35,0.4);
+    color: var(--spark);
+    font-size: 0.75rem;
+    padding: 6px 14px;
+    cursor: pointer;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-top: 0.6rem;
+    transition: all 0.2s;
+    display: block;
+    width: 100%;
+    text-align: center;
+  }
+  .btn-add:hover { background: rgba(245,166,35,0.1); border-color: var(--spark); }
+
+  .btn-run {
+    background: var(--spark);
+    border: none;
+    color: #0e1118;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem;
+    letter-spacing: 3px;
+    padding: 14px 24px;
+    cursor: pointer;
+    width: 100%;
+    transition: all 0.2s;
+    margin-top: 0.5rem;
+  }
+  .btn-run:hover { background: #ffc04d; transform: translateY(-1px); }
+  .btn-run:active { transform: translateY(0); }
+
+  .btn-reset {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 8px 14px;
+    cursor: pointer;
+    width: 100%;
+    transition: all 0.2s;
+  }
+  .btn-reset:hover { border-color: var(--iron); color: var(--text); }
+
+  /* PAINEL DIREITO */
+  .panel-right { display: flex; flex-direction: column; gap: 1rem; }
+
+  .result-hidden { display: none; }
+
+  /* MÉTRICAS */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .metric-box {
+    background: rgba(0,0,0,0.35);
+    border: 1px solid var(--border);
+    padding: 1rem;
+    text-align: center;
+  }
+
+  .metric-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.2rem;
+    line-height: 1;
+    color: var(--spark);
+  }
+
+  .metric-val.green { color: var(--safe); }
+  .metric-val.red { color: var(--cut); }
+
+  .metric-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* VISUALIZADOR DE PADRÕES */
+  .patterns-container { display: flex; flex-direction: column; gap: 0.75rem; }
+
+  .pattern-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    animation: fadeIn 0.3s ease forwards;
+    opacity: 0;
+  }
+  @keyframes fadeIn { to { opacity: 1; } }
+
+  .pattern-id {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--iron);
+    min-width: 80px;
+    text-align: right;
+  }
+
+  .bar-track {
+    flex: 1;
+    height: 36px;
+    background: rgba(0,0,0,0.5);
+    border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+  }
+
+  .bar-seg {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: rgba(0,0,0,0.85);
+    border-right: 2px solid rgba(0,0,0,0.4);
+    transition: width 0.4s ease;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .bar-waste {
+    height: 100%;
+    flex: 1;
+    background: repeating-linear-gradient(
+      45deg,
+      rgba(232,64,64,0.12),
+      rgba(232,64,64,0.12) 4px,
+      transparent 4px,
+      transparent 8px
+    );
+    border-left: 1px dashed rgba(232,64,64,0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.6rem;
+    color: rgba(232,64,64,0.6);
+  }
+
+  .pattern-count {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--spark);
+    min-width: 60px;
+    text-align: left;
+  }
+
+  /* CORES DOS SEGMENTOS */
+  .seg-0 { background: #f5a623; }
+  .seg-1 { background: #2ecc71; }
+  .seg-2 { background: #3498db; }
+  .seg-3 { background: #e056c9; }
+  .seg-4 { background: #00d2ff; }
+  .seg-5 { background: #ff6b6b; }
+  .seg-6 { background: #ffd93d; }
+  .seg-7 { background: #6bcb77; }
+
+  /* LEGENDA */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 0.5rem;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--text-dim);
+  }
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 1px;
+  }
+
+  /* TABELA DE RESUMO */
+  .summary-table { width: 100%; border-collapse: collapse; }
+  .summary-table th {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--iron);
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    background: rgba(0,0,0,0.2);
+  }
+  .summary-table td {
+    padding: 8px 12px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--text);
+    border-bottom: 1px solid rgba(139,154,181,0.06);
+  }
+  .summary-table tr:hover td { background: rgba(245,166,35,0.04); }
+  .td-ok { color: var(--safe) !important; }
+  .td-warn { color: var(--cut) !important; }
+
+  /* INFO DO MÉTODO */
+  .method-info {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    line-height: 1.7;
+    border-left: 3px solid var(--spark-dim);
+    padding-left: 12px;
+  }
+
+  .highlight { color: var(--spark); font-weight: 600; }
+
+  /* SPINNER */
+  .spinner {
+    display: none;
+    width: 20px;
+    height: 20px;
+    border: 2px solid rgba(245,166,35,0.2);
+    border-top-color: var(--spark);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    margin: 0 auto;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ESTADO VAZIO */
+  .empty-state {
+    text-align: center;
+    padding: 4rem 2rem;
+  }
+  .empty-icon {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    opacity: 0.2;
+  }
+  .empty-text {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+
+  /* SUGESTÕES */
+  .sugg-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .sugg-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--spark-dim);
+    padding: 0.9rem 1rem;
+    transition: border-left-color 0.2s;
+    animation: fadeIn 0.3s ease forwards;
+    opacity: 0;
+  }
+  .sugg-item:hover { border-left-color: var(--spark); }
+  .sugg-item.sugg-high { border-left-color: var(--safe); }
+  .sugg-item.sugg-med  { border-left-color: var(--spark); }
+  .sugg-item.sugg-low  { border-left-color: var(--iron); }
+
+  .sugg-icon {
+    font-size: 1.4rem;
+    line-height: 1;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .sugg-body { flex: 1; }
+
+  .sugg-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .sugg-desc {
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    line-height: 1.6;
+    margin-bottom: 8px;
+  }
+
+  .sugg-tag {
+    display: inline-block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border: 1px solid;
+    margin-right: 6px;
+    margin-top: 4px;
+  }
+  .sugg-tag.green { color: var(--safe); border-color: rgba(46,204,113,0.4); }
+  .sugg-tag.amber { color: var(--spark); border-color: rgba(245,166,35,0.4); }
+  .sugg-tag.gray  { color: var(--iron);  border-color: rgba(139,154,181,0.3); }
+
+  .btn-apply-sugg {
+    background: none;
+    border: 1px solid rgba(245,166,35,0.5);
+    color: var(--spark);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 6px;
+  }
+  .btn-apply-sugg:hover { background: rgba(245,166,35,0.12); }
+
+  .sugg-gain {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.5rem;
+    color: var(--safe);
+    line-height: 1;
+    flex-shrink: 0;
+    text-align: right;
+    min-width: 70px;
+  }
+  .sugg-gain small {
+    display: block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.58rem;
+    color: var(--text-dim);
+    font-weight: 400;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .waste-dist {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 0.75rem;
+  }
+  .waste-pill {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    background: rgba(232,64,64,0.12);
+    border: 1px solid rgba(232,64,64,0.25);
+    color: rgba(232,64,64,0.8);
+    padding: 3px 10px;
+  }
+
+  .divider-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin: 0.5rem 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .divider-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* RESPONSIVO */
+  @media (max-width: 860px) {
+    .main-wrapper { grid-template-columns: 1fr; }
+    .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* TOOLTIP */
+  [data-tip] { position: relative; cursor: help; }
+  [data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--steel-mid);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    padding: 5px 10px;
+    white-space: nowrap;
+    z-index: 100;
+    pointer-events: none;
+  }
+
+  select {
+    width: 100%;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--border);
+    border-bottom-color: rgba(139,154,181,0.4);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.85rem;
+    padding: 8px 10px;
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+  }
+  select:focus { border-color: var(--spark); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-title">AçoCorte</span>
+    <div>
+      <div class="logo-sub">Siderúrgica Nacional · Sistema de Otimização</div>
+    </div>
+  </div>
+  <div class="header-badge">PO — Problema de Corte</div>
+</header>
+
+<div class="main-wrapper">
+
+  <!-- PAINEL ESQUERDO: ENTRADA DE DADOS -->
+  <div class="panel-left">
+
+    <div class="card">
+      <div class="card-title">Bobina Mãe</div>
+
+      <div class="field">
+        <label>COMPRIMENTO DA BOBINA (mm)</label>
+        <input type="number" id="stockLen" value="6000" min="100" max="99999">
+      </div>
+
+      <div class="field">
+        <label>ESPESSURA (mm)</label>
+        <input type="number" id="thickness" value="3" step="0.5" min="0.1">
+      </div>
+
+      <div class="field">
+        <label>MATERIAL</label>
+        <select id="material">
+          <option value="ASTM A36">ASTM A36 — Aço Estrutural</option>
+          <option value="ASTM A514">ASTM A514 — Alta Resistência</option>
+          <option value="SAE 1020">SAE 1020 — Aço Carbono</option>
+          <option value="SAE 4140">SAE 4140 — Liga CrMo</option>
+          <option value="Inox 304">Inox 304 — Aço Inoxidável</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label style="display:flex;align-items:center;gap:6px;">
+          LIMITE MÁXIMO DE BOBINAS
+          <span style="font-size:0.6rem;background:rgba(232,64,64,0.15);border:1px solid rgba(232,64,64,0.35);color:var(--cut);padding:1px 7px;letter-spacing:1px;">RESTRIÇÃO</span>
+        </label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="number" id="maxBobinas" value="" min="1" placeholder="Sem limite"
+            style="flex:1;" data-tip="Número máximo de bobinas disponíveis no almoxarifado">
+          <button onclick="document.getElementById('maxBobinas').value=''"
+            style="background:none;border:1px solid var(--border);color:var(--text-dim);font-family:'IBM Plex Mono',monospace;font-size:0.7rem;padding:8px 10px;cursor:pointer;white-space:nowrap;"
+            title="Remover restrição">✕ Livre</button>
+        </div>
+        <div id="restricaoStatus" style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:0.68rem;display:none;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Demanda de Cortes</div>
+
+      <table class="demand-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Comprimento (mm)</th>
+            <th>Qtd</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="demandBody">
+        </tbody>
+      </table>
+
+      <button class="btn-add" onclick="addDemand()">+ Adicionar Peça</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Algoritmo</div>
+      <div class="field">
+        <label>MÉTODO DE SOLUÇÃO</label>
+        <select id="algorithm">
+          <option value="ffb">First Fit Decreasing (FFD)</option>
+          <option value="bf">Best Fit Decreasing (BFD)</option>
+          <option value="wf">Worst Fit Decreasing (WFD)</option>
+          <option value="column">Column Generation (Aprox.)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>TOLERÂNCIA DE REBARBA (mm)</label>
+        <input type="number" id="kerf" value="3" min="0" max="20" step="0.5"
+          data-tip="Largura do disco de corte — material perdido na linha de corte">
+      </div>
+    </div>
+
+    <button class="btn-run" onclick="runOptimization()">▶ OTIMIZAR CORTE</button>
+    <button class="btn-reset" onclick="resetAll()">↺ Restaurar Padrão</button>
+  </div>
+
+  <!-- PAINEL DIREITO: RESULTADOS -->
+  <div class="panel-right">
+
+    <!-- ESTADO VAZIO -->
+    <div id="emptyState" class="card empty-state">
+      <div class="empty-icon">⬛⬛⬛</div>
+      <div class="empty-text">Configure a bobina e as demandas,<br>depois clique em OTIMIZAR CORTE</div>
+    </div>
+
+    <!-- RESULTADOS (ocultos até rodar) -->
+    <div id="resultsArea" class="result-hidden">
+
+      <div class="card">
+        <div class="card-title">Resumo da Otimização</div>
+        <div class="metrics-grid">
+          <div class="metric-box" data-tip="Total de bobinas mãe utilizadas">
+            <div class="metric-val" id="mBobinas">—</div>
+            <div class="metric-label">Bobinas Usadas</div>
+          </div>
+          <div class="metric-box" data-tip="Quantidade total de peças produzidas">
+            <div class="metric-val green" id="mPecas">—</div>
+            <div class="metric-label">Peças Cortadas</div>
+          </div>
+          <div class="metric-box" data-tip="Percentual de material aproveitado">
+            <div class="metric-val" id="mAprov">—</div>
+            <div class="metric-label">Aproveitamento</div>
+          </div>
+          <div class="metric-box" data-tip="Total de material descartado em sobras">
+            <div class="metric-val red" id="mSobra">—</div>
+            <div class="metric-label">Sobra Total (mm)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Visualização dos Padrões de Corte</div>
+        <div id="legendArea" class="legend" style="margin-bottom:1rem;"></div>
+        <div id="patternsContainer" class="patterns-container"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Detalhamento por Padrão</div>
+        <table class="summary-table">
+          <thead>
+            <tr>
+              <th>Padrão</th>
+              <th>Peças Cortadas</th>
+              <th>Sobra</th>
+              <th>Rebarba</th>
+              <th>Aproveitamento</th>
+            </tr>
+          </thead>
+          <tbody id="summaryBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Sobre o Método</div>
+        <div id="methodDescription" class="method-info"></div>
+      </div>
+
+      <div class="card" id="unmetCard" style="display:none;border-color:rgba(232,64,64,0.35);background:rgba(232,64,64,0.06);">
+        <div class="card-title" style="color:var(--cut);">⚠ Demanda Não-Atendida (Restrição de Bobinas Ativa)</div>
+        <p style="font-size:0.78rem;color:var(--text-dim);margin-bottom:1rem;line-height:1.6;">
+          O limite de bobinas foi respeitado, mas as peças abaixo <strong style="color:var(--text);">não puderam ser cortadas</strong>. 
+          Aumente o limite, reduza a demanda ou renegocie o fornecimento das bobinas.
+        </p>
+        <table class="summary-table">
+          <thead>
+            <tr>
+              <th>Peça</th><th>Comprimento</th><th>Qtd Pendente</th><th>Material Faltante</th>
+            </tr>
+          </thead>
+          <tbody id="unmetBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card" id="suggestionsCard">
+        <div class="card-title">💡 Sugestões de Tamanhos para Melhor Aproveitamento</div>
+        <div id="suggestionsContent"></div>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ======================================================
+   DADOS INICIAIS
+====================================================== */
+const COLORS = ['#f5a623','#2ecc71','#3498db','#e056c9','#00d2ff','#ff6b6b','#ffd93d','#6bcb77'];
+
+let demands = [
+  { len: 2000, qty: 4 },
+  { len: 1500, qty: 6 },
+  { len: 1000, qty: 8 },
+  { len: 800,  qty: 5 },
+];
+
+function renderDemands() {
+  const body = document.getElementById('demandBody');
+  body.innerHTML = '';
+  demands.forEach((d, i) => {
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td style="font-family:'IBM Plex Mono',monospace;font-size:0.7rem;color:var(--iron);padding:4px 8px;">
+        <span style="display:inline-block;width:10px;height:10px;background:${COLORS[i % COLORS.length]};border-radius:1px;vertical-align:middle;margin-right:4px;"></span>P${i+1}
+      </td>
+      <td><input type="number" value="${d.len}" min="1" onchange="demands[${i}].len=+this.value"></td>
+      <td><input type="number" value="${d.qty}" min="1" style="width:70px" onchange="demands[${i}].qty=+this.value"></td>
+      <td><button class="btn-remove" onclick="removeDemand(${i})">✕</button></td>
+    `;
+    body.appendChild(row);
+  });
+}
+
+function addDemand() {
+  demands.push({ len: 500, qty: 1 });
+  renderDemands();
+}
+
+function removeDemand(i) {
+  if (demands.length <= 1) return;
+  demands.splice(i, 1);
+  renderDemands();
+}
+
+function resetAll() {
+  demands = [
+    { len: 2000, qty: 4 },
+    { len: 1500, qty: 6 },
+    { len: 1000, qty: 8 },
+    { len: 800,  qty: 5 },
+  ];
+  document.getElementById('maxBobinas').value = '';
+  document.getElementById('restricaoStatus').style.display = 'none';
+  document.getElementById('unmetCard').style.display = 'none';
+  document.getElementById('stockLen').value = 6000;
+  document.getElementById('thickness').value = 3;
+  document.getElementById('kerf').value = 3;
+  renderDemands();
+  document.getElementById('resultsArea').classList.add('result-hidden');
+  document.getElementById('emptyState').style.display = '';
+}
+
+/* ======================================================
+   ALGORITMOS DE CORTE
+====================================================== */
+
+// Expande demandas em lista de itens individuais
+function expandItems(demands, kerf) {
+  const items = [];
+  demands.forEach((d, idx) => {
+    for (let k = 0; k < d.qty; k++) {
+      items.push({ len: d.len + kerf, originalLen: d.len, demandIdx: idx });
+    }
+  });
+  return items;
+}
+
+// First Fit Decreasing
+function firstFitDecreasing(items, stockLen) {
+  const sorted = [...items].sort((a, b) => b.len - a.len);
+  const bins = [];
+  for (const item of sorted) {
+    let placed = false;
+    for (const bin of bins) {
+      if (bin.remaining >= item.len) {
+        bin.items.push(item);
+        bin.remaining -= item.len;
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      bins.push({ items: [item], remaining: stockLen - item.len });
+    }
+  }
+  return bins;
+}
+
+// Best Fit Decreasing
+function bestFitDecreasing(items, stockLen) {
+  const sorted = [...items].sort((a, b) => b.len - a.len);
+  const bins = [];
+  for (const item of sorted) {
+    let bestIdx = -1, bestRem = Infinity;
+    for (let b = 0; b < bins.length; b++) {
+      const rem = bins[b].remaining;
+      if (rem >= item.len && rem - item.len < bestRem) {
+        bestRem = rem - item.len;
+        bestIdx = b;
+      }
+    }
+    if (bestIdx >= 0) {
+      bins[bestIdx].items.push(item);
+      bins[bestIdx].remaining -= item.len;
+    } else {
+      bins.push({ items: [item], remaining: stockLen - item.len });
+    }
+  }
+  return bins;
+}
+
+// Worst Fit Decreasing
+function worstFitDecreasing(items, stockLen) {
+  const sorted = [...items].sort((a, b) => b.len - a.len);
+  const bins = [];
+  for (const item of sorted) {
+    let worstIdx = -1, worstRem = -1;
+    for (let b = 0; b < bins.length; b++) {
+      if (bins[b].remaining >= item.len && bins[b].remaining > worstRem) {
+        worstRem = bins[b].remaining;
+        worstIdx = b;
+      }
+    }
+    if (worstIdx >= 0) {
+      bins[worstIdx].items.push(item);
+      bins[worstIdx].remaining -= item.len;
+    } else {
+      bins.push({ items: [item], remaining: stockLen - item.len });
+    }
+  }
+  return bins;
+}
+
+// Column Generation (heurística gulosa)
+function columnGeneration(demands, stockLen, kerf) {
+  // Gera padrões viáveis por programação gulosa
+  const demList = demands.map((d, i) => ({ ...d, idx: i }))
+                         .filter(d => d.qty > 0)
+                         .sort((a, b) => b.len - a.len);
+  
+  // remaining demand
+  const rem = demands.map(d => d.qty);
+  const bins = [];
+
+  while (rem.some(r => r > 0)) {
+    // Greedy: preenche uma bobina o máximo possível
+    const bin = { items: [], remaining: stockLen };
+    const demSorted = demList.slice().sort((a, b) => {
+      // Prioriza peças com maior demanda restante e maior comprimento
+      const scoreA = rem[a.idx] * a.len;
+      const scoreB = rem[b.idx] * b.len;
+      return scoreB - scoreA;
+    });
+
+    for (const d of demSorted) {
+      if (rem[d.idx] <= 0) continue;
+      const fit = Math.min(
+        Math.floor((bin.remaining + kerf) / (d.len + kerf)),
+        rem[d.idx]
+      );
+      for (let k = 0; k < fit; k++) {
+        if (bin.remaining >= d.len + kerf || (bin.remaining >= d.len && bin.items.length === 0)) {
+          const actualKerf = bin.items.length > 0 ? kerf : 0;
+          const needed = d.len + actualKerf;
+          if (bin.remaining >= needed) {
+            bin.items.push({ len: d.len + kerf, originalLen: d.len, demandIdx: d.idx });
+            bin.remaining -= needed;
+            rem[d.idx]--;
+          }
+        }
+      }
+    }
+    if (bin.items.length === 0) break; // safety
+    bins.push(bin);
+  }
+  return bins;
+}
+
+/* ======================================================
+   EXECUTAR OTIMIZAÇÃO
+====================================================== */
+function runOptimization() {
+  const stockLen = +document.getElementById('stockLen').value;
+  const kerf = +document.getElementById('kerf').value;
+  const algo = document.getElementById('algorithm').value;
+  const maxBobRaw = document.getElementById('maxBobinas').value;
+  const maxBobinas = maxBobRaw !== '' ? +maxBobRaw : null;
+
+  // Validação básica
+  if (demands.some(d => d.len + kerf > stockLen)) {
+    alert('❌ Erro: Uma ou mais peças excedem o comprimento da bobina (considere a rebarba).');
+    return;
+  }
+  if (maxBobinas !== null && maxBobinas < 1) {
+    alert('❌ O limite de bobinas deve ser ao menos 1.');
+    return;
+  }
+
+  let bins;
+  if (algo === 'column') {
+    bins = columnGeneration(demands, stockLen, kerf);
+  } else {
+    const items = expandItems(demands, kerf);
+    if (algo === 'ffb') bins = firstFitDecreasing(items, stockLen);
+    else if (algo === 'bf') bins = bestFitDecreasing(items, stockLen);
+    else bins = worstFitDecreasing(items, stockLen);
+  }
+
+  // ── RESTRIÇÃO: limite de bobinas ──────────────────────────────────────────
+  const statusEl = document.getElementById('restricaoStatus');
+  if (maxBobinas !== null) {
+    if (bins.length <= maxBobinas) {
+      // OK — dentro do limite
+      statusEl.style.display = 'block';
+      statusEl.innerHTML = `<span style="color:var(--safe);">✓ Restrição atendida — ${bins.length} de ${maxBobinas} bobina(s) usadas (sobram ${maxBobinas - bins.length})</span>`;
+    } else {
+      // VIOLAÇÃO — precisamos de mais bobinas do que o limite
+      statusEl.style.display = 'block';
+      const falta = bins.length - maxBobinas;
+      statusEl.innerHTML = `<span style="color:var(--cut);">✕ Restrição violada — solução precisa de ${bins.length} bobinas, mas o limite é ${maxBobinas} (faltam ${falta})</span>`;
+      // Truncar bins ao limite e marcar demanda não-atendida
+      bins = enforceMaxBobinas(bins, maxBobinas, stockLen);
+    }
+  } else {
+    statusEl.style.display = 'none';
+  }
+
+  displayResults(bins, stockLen, kerf, maxBobinas);
+}
+
+// Trunca a solução ao limite de bobinas e registra o que ficou de fora
+function enforceMaxBobinas(bins, maxBobinas, stockLen) {
+  // Ordena bobinas por aproveitamento decrescente (aproveitar melhor as permitidas)
+  const sorted = [...bins].sort((a, b) => a.remaining - b.remaining);
+  const allowed = sorted.slice(0, maxBobinas);
+  const cut = sorted.slice(maxBobinas);
+
+  // Coleta itens não-atendidos
+  const unmet = {};
+  cut.forEach(bin => {
+    bin.items.forEach(item => {
+      const k = item.demandIdx;
+      unmet[k] = (unmet[k] || 0) + 1;
+    });
+  });
+
+  // Injeta meta-dado para exibição
+  allowed._unmet = unmet;
+  allowed._cutBins = cut.length;
+  return allowed;
+}
+
+/* ======================================================
+   EXIBIR RESULTADOS
+====================================================== */
+function displayResults(bins, stockLen, kerf, maxBobinas) {
+  document.getElementById('emptyState').style.display = 'none';
+  const area = document.getElementById('resultsArea');
+  area.classList.remove('result-hidden');
+
+  // Calcular métricas
+  const totalPecas = demands.reduce((s, d) => s + d.qty, 0);
+  const totalUsed = bins.reduce((s, b) => s + (stockLen - b.remaining), 0);
+  const totalAvail = bins.length * stockLen;
+  const totalWaste = bins.reduce((s, b) => s + b.remaining, 0);
+  const aprovPct = ((totalUsed / totalAvail) * 100).toFixed(1);
+
+  const overLimit = maxBobinas !== null && bins.length >= maxBobinas && bins._unmet;
+  document.getElementById('mBobinas').textContent = bins.length + (maxBobinas !== null ? ' / ' + maxBobinas : '');
+  document.getElementById('mBobinas').className = 'metric-val ' + (overLimit ? 'red' : bins.length === maxBobinas ? '' : '');
+  document.getElementById('mPecas').textContent = totalPecas;
+  document.getElementById('mAprov').textContent = aprovPct + '%';
+  document.getElementById('mAprov').className = 'metric-val ' + (aprovPct >= 85 ? 'green' : aprovPct >= 70 ? '' : 'red');
+  document.getElementById('mSobra').textContent = totalWaste.toLocaleString('pt-BR');
+
+  // Painel de demanda não-atendida (restrição violada)
+  const unmetCard = document.getElementById('unmetCard');
+  const unmetBody = document.getElementById('unmetBody');
+  unmetBody.innerHTML = '';
+  if (bins._unmet && Object.keys(bins._unmet).length > 0) {
+    unmetCard.style.display = '';
+    const unmet = bins._unmet;
+    Object.entries(unmet).forEach(([k, qty]) => {
+      const d = demands[+k];
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td style="font-family:'IBM Plex Mono',monospace;font-size:0.75rem;">
+          <span style="display:inline-block;width:10px;height:10px;background:${COLORS[+k % COLORS.length]};border-radius:1px;vertical-align:middle;margin-right:6px;"></span>P${+k+1}
+        </td>
+        <td style="font-family:'IBM Plex Mono',monospace;font-size:0.82rem;">${d.len.toLocaleString('pt-BR')} mm</td>
+        <td style="font-family:'IBM Plex Mono',monospace;font-size:0.82rem;color:var(--cut);">${qty} unidade(s)</td>
+        <td style="font-family:'IBM Plex Mono',monospace;font-size:0.75rem;color:var(--text-dim);">${(d.len * qty).toLocaleString('pt-BR')} mm de aço</td>
+      `;
+      unmetBody.appendChild(row);
+    });
+    // Linha de total
+    const totalUnmet = Object.entries(unmet).reduce((s,[k,q]) => s + demands[+k].len * q, 0);
+    const totalQtyUnmet = Object.values(unmet).reduce((s,q) => s+q, 0);
+    const tr = document.createElement('tr');
+    tr.style.borderTop = '1px solid var(--border)';
+    tr.innerHTML = `
+      <td colspan="2" style="font-family:'IBM Plex Mono',monospace;font-size:0.72rem;color:var(--text-dim);padding-top:8px;">TOTAL NÃO-ATENDIDO</td>
+      <td style="font-family:'IBM Plex Mono',monospace;font-size:0.82rem;color:var(--cut);font-weight:600;padding-top:8px;">${totalQtyUnmet} peça(s)</td>
+      <td style="font-family:'IBM Plex Mono',monospace;font-size:0.75rem;color:var(--cut);padding-top:8px;">${totalUnmet.toLocaleString('pt-BR')} mm</td>
+    `;
+    unmetBody.appendChild(tr);
+  } else {
+    unmetCard.style.display = 'none';
+  }
+
+  // Legenda
+  const legendArea = document.getElementById('legendArea');
+  legendArea.innerHTML = '';
+  demands.forEach((d, i) => {
+    const item = document.createElement('div');
+    item.className = 'legend-item';
+    item.innerHTML = `<span class="legend-dot" style="background:${COLORS[i % COLORS.length]}"></span>P${i+1}: ${d.len}mm`;
+    legendArea.appendChild(item);
+  });
+  // Legenda sobra
+  const wasteItem = document.createElement('div');
+  wasteItem.className = 'legend-item';
+  wasteItem.innerHTML = `<span class="legend-dot" style="background:repeating-linear-gradient(45deg,rgba(232,64,64,0.3),rgba(232,64,64,0.3) 3px,transparent 3px,transparent 6px);border:1px solid rgba(232,64,64,0.4);"></span>Sobra`;
+  legendArea.appendChild(wasteItem);
+
+  // Padrões
+  const container = document.getElementById('patternsContainer');
+  container.innerHTML = '';
+
+  bins.forEach((bin, bi) => {
+    const row = document.createElement('div');
+    row.className = 'pattern-row';
+    row.style.animationDelay = (bi * 0.05) + 's';
+
+    // Agrupar itens por tipo
+    const counts = {};
+    bin.items.forEach(item => {
+      const key = item.demandIdx;
+      counts[key] = (counts[key] || 0) + 1;
+    });
+
+    // Label
+    const label = document.createElement('div');
+    label.className = 'pattern-id';
+    label.textContent = `Bobina ${bi + 1}`;
+
+    // Barra
+    const track = document.createElement('div');
+    track.className = 'bar-track';
+
+    // Calcular comprimento total de cortes (com rebarba)
+    const totalCutLen = bin.items.reduce((s, item) => s + item.len, 0);
+
+    bin.items.forEach((item, ii) => {
+      const pct = (item.len / stockLen) * 100;
+      const seg = document.createElement('div');
+      seg.className = `bar-seg seg-${item.demandIdx % 8}`;
+      seg.style.width = pct + '%';
+      // Só mostra texto se segmento for razoavelmente largo
+      if (pct > 4) seg.textContent = item.originalLen + 'mm';
+      track.appendChild(seg);
+    });
+
+    // Sobra
+    if (bin.remaining > 0) {
+      const wastePct = (bin.remaining / stockLen) * 100;
+      const waste = document.createElement('div');
+      waste.className = 'bar-waste';
+      if (wastePct > 3) waste.textContent = Math.round(bin.remaining) + 'mm';
+      track.appendChild(waste);
+    }
+
+    // Resumo do padrão
+    const countLabel = document.createElement('div');
+    countLabel.className = 'pattern-count';
+    const desc = Object.entries(counts).map(([k, v]) => `${v}×P${+k+1}`).join(' ');
+    countLabel.innerHTML = desc + `<br><span style="color:var(--text-dim);font-size:0.6rem;">sobra:${Math.round(bin.remaining)}mm</span>`;
+
+    row.appendChild(label);
+    row.appendChild(track);
+    row.appendChild(countLabel);
+    container.appendChild(row);
+  });
+
+  // Tabela resumo
+  const tbody = document.getElementById('summaryBody');
+  tbody.innerHTML = '';
+  bins.forEach((bin, bi) => {
+    const counts = {};
+    bin.items.forEach(item => {
+      const k = item.demandIdx;
+      counts[k] = (counts[k] || 0) + 1;
+    });
+    const desc = Object.entries(counts).map(([k, v]) => {
+      return `<span style="color:${COLORS[+k % COLORS.length]}">${v}× P${+k+1} (${demands[+k].len}mm)</span>`;
+    }).join(', ');
+
+    const totalKerfInBin = Math.max(0, bin.items.length - 1) * kerf;
+    const aprovBin = (((stockLen - bin.remaining) / stockLen) * 100).toFixed(1);
+    const aprovClass = aprovBin >= 85 ? 'td-ok' : aprovBin < 70 ? 'td-warn' : '';
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="font-family:'IBM Plex Mono',monospace;font-size:0.75rem;color:var(--iron)">Bobina ${bi+1}</td>
+      <td>${desc}</td>
+      <td>${Math.round(bin.remaining)} mm</td>
+      <td>${totalKerfInBin} mm</td>
+      <td class="${aprovClass}">${aprovBin}%</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // Descrição do método
+  const algo = document.getElementById('algorithm').value;
+  const descs = {
+    ffb: `<span class="highlight">First Fit Decreasing (FFD)</span>: Ordena as peças do maior para o menor comprimento. Cada peça é alocada na primeira bobina com espaço disponível. Simples, rápido e produz soluções com no máximo <em>11/9 × OPT + 1</em> bobinas. Amplamente usado na indústria por sua eficiência computacional.`,
+    bf: `<span class="highlight">Best Fit Decreasing (BFD)</span>: Ordena por comprimento decrescente e aloca cada peça na bobina que sobrar com o menor espaço restante (melhor encaixe). Tende a produzir menos sobras por bobina, reduzindo o desperdício total. Complexidade O(n log n).`,
+    wf: `<span class="highlight">Worst Fit Decreasing (WFD)</span>: Aloca cada peça na bobina com mais espaço disponível. Distribui as peças mais uniformemente entre as bobinas, o que pode ser vantajoso quando se deseja balancear o uso de material.`,
+    column: `<span class="highlight">Column Generation (Heurística)</span>: Inspirado no método de geração de colunas exato da programação linear. Esta versão heurística gulosa gera padrões de corte priorizando as peças com maior demanda ponderada pelo comprimento. Produz padrões eficientes e diversificados, tendendo a minimizar o número de bobinas usadas.`
+  };
+  document.getElementById('methodDescription').innerHTML = descs[algo];
+
+  // Gerar sugestões inteligentes
+  generateSuggestions(bins, stockLen, kerf, aprovPct);
+}
+
+/* ======================================================
+   MOTOR DE SUGESTÕES INTELIGENTES
+====================================================== */
+
+function generateSuggestions(bins, stockLen, kerf, currentAprov) {
+  const el = document.getElementById('suggestionsContent');
+  el.innerHTML = '';
+
+  // Coletar distribuição de sobras
+  const wastes = bins.map(b => b.remaining).filter(w => w > kerf);
+  if (wastes.length === 0) {
+    el.innerHTML = `<div style="font-family:'IBM Plex Mono',monospace;font-size:0.8rem;color:var(--safe);padding:1rem 0;">
+      ✓ Aproveitamento praticamente perfeito — sem sugestões necessárias!
+    </div>`;
+    return;
+  }
+
+  const suggestions = [];
+  const existingLens = demands.map(d => d.len);
+  const totalBins = bins.length;
+
+  // ── ANÁLISE 1: Divisores exatos da sobra ──────────────────────────────────
+  const wasteFreq = {};
+  wastes.forEach(w => {
+    const bucket = Math.round(w / 50) * 50; // agrupa em blocos de 50mm
+    wasteFreq[bucket] = (wasteFreq[bucket] || 0) + 1;
+  });
+  const topWastes = Object.entries(wasteFreq)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([w]) => +w);
+
+  topWastes.forEach(wasteSize => {
+    if (wasteSize < 50) return;
+    // Verifica se alguma peça divide a sobra limpa
+    for (let divisor = 2; divisor <= 4; divisor++) {
+      const candidate = Math.round((wasteSize - kerf * (divisor - 1)) / divisor / 10) * 10;
+      if (candidate < 50) continue;
+      if (existingLens.includes(candidate)) continue;
+      const count = wastes.filter(w => {
+        const avail = w - kerf * (divisor - 1);
+        return avail >= candidate * divisor && avail < candidate * divisor + candidate;
+      }).length;
+      if (count >= 1) {
+        const gain = ((candidate * divisor) / stockLen * 100).toFixed(1);
+        suggestions.push({
+          type: 'divisor',
+          priority: count >= Math.ceil(totalBins * 0.3) ? 'high' : 'med',
+          icon: '✂️',
+          title: `Nova peça de ${candidate.toLocaleString('pt-BR')} mm`,
+          desc: `Adicionando uma peça de <strong>${candidate.toLocaleString('pt-BR')} mm</strong>, é possível encaixar <strong>${divisor} unidades</strong> por bobina nas ${count} bobina(s) com sobra em torno de ${wasteSize.toLocaleString('pt-BR')} mm — aproveitando quase toda essa sobra.`,
+          gain: `+${gain}%`,
+          gainLabel: 'por bobina',
+          affectedBins: count,
+          candidate,
+          tag1: { label: `${count} bobinas afetadas`, cls: count >= 2 ? 'green' : 'amber' },
+          tag2: { label: `${divisor}× por bobina`, cls: 'amber' },
+          applyLabel: `+ Adicionar ${candidate.toLocaleString('pt-BR')} mm à demanda`,
+          applyFn: `applySuggestion(${candidate})`,
+        });
+        break;
+      }
+    }
+  });
+
+  // ── ANÁLISE 2: Ajuste leve no comprimento da bobina mãe ───────────────────
+  const avgWaste = wastes.reduce((s, w) => s + w, 0) / wastes.length;
+  if (avgWaste > 100 && avgWaste < stockLen * 0.25) {
+    // Sugere aumentar bobina para incluir uma peça extra
+    const smallestPiece = demands.reduce((min, d) => d.len < min ? d.len : min, Infinity);
+    const newStock = stockLen + smallestPiece + kerf;
+    if (newStock <= stockLen * 1.35) {
+      const binsNeeded = simulateBinsNeeded(newStock, kerf);
+      const gainBins = totalBins - binsNeeded;
+      if (gainBins > 0) {
+        suggestions.push({
+          type: 'stock',
+          priority: 'med',
+          icon: '📏',
+          title: `Aumentar bobina para ${newStock.toLocaleString('pt-BR')} mm`,
+          desc: `Com bobinas de <strong>${newStock.toLocaleString('pt-BR')} mm</strong> (+${(smallestPiece + kerf).toLocaleString('pt-BR')} mm), cada bobina comportaria uma peça de <strong>${smallestPiece.toLocaleString('pt-BR')} mm</strong> a mais na sobra média. Estimativa: <strong>${gainBins} bobina(s) a menos</strong> necessária(s).`,
+          gain: `−${gainBins}`,
+          gainLabel: 'bobinas',
+          affectedBins: totalBins,
+          candidate: null,
+          tag1: { label: `+${(smallestPiece + kerf).toLocaleString('pt-BR')} mm na bobina`, cls: 'amber' },
+          tag2: { label: 'negocie com fornecedor', cls: 'gray' },
+          applyLabel: null,
+          applyFn: null,
+        });
+      }
+    }
+  }
+
+  // ── ANÁLISE 3: Peça "encaixe perfeito" — preenche sobras maiores ──────────
+  const largWastes = wastes.filter(w => w > stockLen * 0.1);
+  if (largWastes.length >= 1) {
+    const medianLarge = largWastes.sort((a, b) => a - b)[Math.floor(largWastes.length / 2)];
+    const ideal = Math.floor((medianLarge - kerf) / 10) * 10;
+    if (ideal >= 100 && !existingLens.includes(ideal)) {
+      const matchCount = wastes.filter(w => w >= ideal && w <= ideal + kerf + 50).length;
+      if (matchCount >= 1) {
+        suggestions.push({
+          type: 'fill',
+          priority: matchCount >= 2 ? 'high' : 'med',
+          icon: '🎯',
+          title: `Peça de encaixe perfeito: ${ideal.toLocaleString('pt-BR')} mm`,
+          desc: `Uma peça de <strong>${ideal.toLocaleString('pt-BR')} mm</strong> encaixaria quase exatamente na sobra de ${matchCount} bobina(s) com sobra ≈ ${Math.round(medianLarge).toLocaleString('pt-BR')} mm, reduzindo o desperdício dessas bobinas para menos de ${kerf + 50} mm.`,
+          gain: `${matchCount}×`,
+          gainLabel: 'encaixe exato',
+          affectedBins: matchCount,
+          candidate: ideal,
+          tag1: { label: 'encaixe quase zero sobra', cls: 'green' },
+          tag2: { label: `sobra atual ≈ ${Math.round(medianLarge).toLocaleString('pt-BR')} mm`, cls: 'amber' },
+          applyLabel: `+ Adicionar ${ideal.toLocaleString('pt-BR')} mm à demanda`,
+          applyFn: `applySuggestion(${ideal})`,
+        });
+      }
+    }
+  }
+
+  // ── ANÁLISE 4: Aumentar quantidade de peças existentes ────────────────────
+  demands.forEach((d, i) => {
+    const fitsInWastes = wastes.filter(w => w >= d.len + kerf).length;
+    if (fitsInWastes >= 2) {
+      const extraAprov = ((d.len * fitsInWastes) / (totalBins * stockLen) * 100).toFixed(1);
+      suggestions.push({
+        type: 'qty',
+        priority: fitsInWastes >= Math.ceil(totalBins * 0.4) ? 'high' : 'low',
+        icon: '📦',
+        title: `Aumentar demanda de P${i+1} (${d.len.toLocaleString('pt-BR')} mm)`,
+        desc: `A peça P${i+1} de <strong>${d.len.toLocaleString('pt-BR')} mm</strong> cabe na sobra de <strong>${fitsInWastes} bobinas</strong>. Se a produção aceitar <strong>+${fitsInWastes} unidade(s)</strong> desta peça, o desperdício dessas bobinas cai significativamente sem usar material novo.`,
+        gain: `+${fitsInWastes}`,
+        gainLabel: 'peças extras',
+        affectedBins: fitsInWastes,
+        candidate: null,
+        tag1: { label: `P${i+1} já na demanda`, cls: 'green' },
+        tag2: { label: `${fitsInWastes} sobras aproveitáveis`, cls: 'amber' },
+        applyLabel: `↑ Aumentar qtd de P${i+1} em +${fitsInWastes}`,
+        applyFn: `applyQtySuggestion(${i}, ${fitsInWastes})`,
+      });
+    }
+  });
+
+  // ── ANÁLISE 5: Reduzir tamanho de peça para melhor encaixe ───────────────
+  demands.forEach((d, i) => {
+    // Para cada peça, verifica se um pequeno corte permitiria encaixar uma a mais
+    for (const reduction of [50, 100, 150]) {
+      const newLen = d.len - reduction;
+      if (newLen < 100) continue;
+      const extraFit = wastes.filter(w => w >= newLen + kerf && w < d.len + kerf).length;
+      if (extraFit >= 2) {
+        suggestions.push({
+          type: 'resize',
+          priority: 'low',
+          icon: '🔧',
+          title: `Reduzir P${i+1} para ${newLen.toLocaleString('pt-BR')} mm`,
+          desc: `Reduzindo P${i+1} de ${d.len.toLocaleString('pt-BR')} mm para <strong>${newLen.toLocaleString('pt-BR')} mm</strong> (−${reduction} mm), ela passa a caber em ${extraFit} bobinas adicionais que atualmente ficam com sobra insuficiente para a peça atual. Avalie se a tolerância do projeto permite esse ajuste.`,
+          gain: `${extraFit}+`,
+          gainLabel: 'novos encaixes',
+          affectedBins: extraFit,
+          candidate: null,
+          tag1: { label: `−${reduction} mm na peça`, cls: 'amber' },
+          tag2: { label: 'avaliar tolerância', cls: 'gray' },
+          applyLabel: null,
+          applyFn: null,
+        });
+        break;
+      }
+    }
+  });
+
+  // ── ORDENAR: high > med > low, depois por bins afetados ──────────────────
+  const order = { high: 0, med: 1, low: 2 };
+  suggestions.sort((a, b) => order[a.priority] - order[b.priority] || b.affectedBins - a.affectedBins);
+
+  if (suggestions.length === 0) {
+    el.innerHTML = `<div style="font-family:'IBM Plex Mono',monospace;font-size:0.8rem;color:var(--iron);padding:0.5rem 0;">
+      Nenhuma sugestão automática encontrada para esta configuração. Tente o método Column Generation para um resultado mais eficiente.
+    </div>`;
+    return;
+  }
+
+  // Mostrar distribuição de sobras
+  const wasteDistEl = document.createElement('div');
+  wasteDistEl.innerHTML = `<div class="divider-label">Distribuição de Sobras Atuais</div>
+    <div class="waste-dist">${wastes.map(w => `<span class="waste-pill">${Math.round(w).toLocaleString('pt-BR')} mm</span>`).join('')}</div>
+    <div class="divider-label">Sugestões (${suggestions.length} encontradas)</div>`;
+  el.appendChild(wasteDistEl);
+
+  // Renderizar sugestões
+  suggestions.slice(0, 6).forEach((s, si) => {
+    const div = document.createElement('div');
+    div.className = `sugg-item sugg-${s.priority}`;
+    div.style.animationDelay = (si * 0.06) + 's';
+    div.innerHTML = `
+      <div class="sugg-icon">${s.icon}</div>
+      <div class="sugg-body">
+        <div class="sugg-title">${s.title}</div>
+        <div class="sugg-desc">${s.desc}</div>
+        <span class="sugg-tag ${s.tag1.cls}">${s.tag1.label}</span>
+        <span class="sugg-tag ${s.tag2.cls}">${s.tag2.label}</span>
+        ${s.applyFn ? `<br><button class="btn-apply-sugg" onclick="${s.applyFn}">▶ ${s.applyLabel}</button>` : ''}
+      </div>
+      <div class="sugg-gain">${s.gain}<small>${s.gainLabel}</small></div>
+    `;
+    el.appendChild(div);
+  });
+}
+
+// Simulação rápida para estimar bobinas com novo comprimento de estoque
+function simulateBinsNeeded(newStockLen, kerf) {
+  const items = expandItems(demands, kerf);
+  const bins = bestFitDecreasing(items, newStockLen);
+  return bins.length;
+}
+
+// Aplicar sugestão: adiciona nova peça à demanda
+function applySuggestion(len) {
+  demands.push({ len, qty: 1 });
+  renderDemands();
+  // Rolar para a tabela de demandas
+  document.getElementById('demandBody').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// Aplicar sugestão: aumentar quantidade de peça existente
+function applyQtySuggestion(idx, extra) {
+  demands[idx].qty += extra;
+  renderDemands();
+  document.getElementById('demandBody').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+/* ======================================================
+   INICIALIZAR
+====================================================== */
+renderDemands();
+</script>
+</body>
+</html>
